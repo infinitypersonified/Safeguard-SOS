@@ -40,18 +40,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!mounted) return;
 
     final authState = ref.read(authProvider);
+
     if (authState.status == AuthStatus.authenticated) {
-      // ✅ FIXED: Fetch role from profiles table
+      String role = 'student';
       try {
         final response = await Supabase.instance.client
             .from('profiles')
             .select('role')
             .eq('id', Supabase.instance.client.auth.currentUser!.id)
             .single();
+        role = response['role'] as String? ?? 'student';
+      } catch (_) {}
 
+      // mounted check AFTER the await
       if (!mounted) return;
-
-      final role = response['role'] as String;
 
       if (role == 'admin') {
         Navigator.of(context).pushReplacement(
@@ -62,43 +64,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           MaterialPageRoute(builder: (_) => const StudentDashboardScreen()),
         );
       }
-    } catch (e) {
+    } else if (authState.error != null) {
       if (!mounted) return;
-      // Fallback to student if profiles not ready
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const StudentDashboardScreen()),
-      );
-    }
-  } else if (authState.error != null) {
-    final errorMessage = authState.error!.toLowerCase();
-    
-    // Check if this is an email not confirmed error
-    if (errorMessage.contains('email') && 
-        (errorMessage.contains('not confirmed') || 
-         errorMessage.contains('confirm') ||
-         errorMessage.contains('verify'))) {
-      _showEmailNotConfirmedDialog();
-    } else {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(authState.error!),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      final errorMessage = authState.error!.toLowerCase();
+      if (errorMessage.contains('email') &&
+          (errorMessage.contains('not confirmed') ||
+              errorMessage.contains('confirm') ||
+              errorMessage.contains('verify'))) {
+        _showEmailNotConfirmedDialog();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(authState.error!),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
     }
   }
-}
 
   void _showEmailNotConfirmedDialog() {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        icon: const Icon(
-          Icons.mark_email_unread,
-          color: AppColors.warning,
-          size: 48,
-        ),
+        icon: const Icon(Icons.mark_email_unread,
+            color: AppColors.warning, size: 48),
         title: const Text('Email Not Verified'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -114,9 +104,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: 16),
             Text(
               'Sent to: ${_emailController.text.trim()}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.grey500,
-              ),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppColors.grey500),
               textAlign: TextAlign.center,
             ),
           ],
@@ -132,9 +123,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               final success = await ref
                   .read(authProvider.notifier)
                   .resendConfirmation(_emailController.text.trim());
-              
               if (!mounted) return;
-              
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
@@ -142,7 +131,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ? 'Confirmation email sent! Check your inbox.'
                         : 'Failed to send confirmation email. Please try again.',
                   ),
-                  backgroundColor: success ? AppColors.success : AppColors.error,
+                  backgroundColor:
+                      success ? AppColors.success : AppColors.error,
                 ),
               );
             },
@@ -184,7 +174,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 60),
-                  // Logo
                   Center(
                     child: Container(
                       width: 100,
@@ -202,20 +191,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ],
                       ),
-                      child: const Icon(
-                        Icons.shield_outlined,
-                        size: 50,
-                        color: Colors.white,
-                      ),
+                      child: const Icon(Icons.shield_outlined,
+                          size: 50, color: Colors.white),
                     ),
                   ),
                   const SizedBox(height: 32),
-                  // Title
                   Text(
                     'Welcome Back',
-                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                    style: Theme.of(context)
+                        .textTheme
+                        .displaySmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
@@ -229,7 +215,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 48),
-                  // Email Field
                   GlassmorphicContainer(
                     padding: EdgeInsets.zero,
                     child: TextFormField(
@@ -253,7 +238,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Password Field
                   GlassmorphicContainer(
                     padding: EdgeInsets.zero,
                     child: TextFormField(
@@ -268,11 +252,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ? Icons.visibility_outlined
                                 : Icons.visibility_off_outlined,
                           ),
-                          onPressed: () {
-                            setState(() {
-                              _obscurePassword = !_obscurePassword;
-                            });
-                          },
+                          onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword),
                         ),
                         border: InputBorder.none,
                         filled: false,
@@ -289,14 +270,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 32),
-                  // Login Button
                   AnimatedGradientButton(
                     onPressed: _handleLogin,
                     isLoading: isLoading,
                     text: 'Sign In',
                   ),
                   const SizedBox(height: 24),
-                  // Sign Up Link
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -308,8 +287,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         onPressed: () {
                           Navigator.of(context).pushReplacement(
                             MaterialPageRoute(
-                              builder: (_) => const SignupScreen(),
-                            ),
+                                builder: (_) => const SignupScreen()),
                           );
                         },
                         child: const Text('Sign Up'),

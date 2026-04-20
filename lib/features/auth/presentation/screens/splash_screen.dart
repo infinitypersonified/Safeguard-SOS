@@ -18,6 +18,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   late AnimationController _controller;
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
@@ -42,34 +43,29 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     );
 
     _controller.forward();
-    _checkAuth();
   }
 
-  Future<void> _checkAuth() async {
-    await Future.delayed(const Duration(milliseconds: 2500));
-    
-    if (!mounted) return;
+  void _navigate(AuthState authState) {
+    if (_hasNavigated) return;
+    if (authState.status == AuthStatus.initial ||
+        authState.status == AuthStatus.loading) return;
 
-    final authState = ref.read(authProvider);
-    
-    if (authState.status == AuthStatus.authenticated) {
-      final user = authState.user;
-      if (user != null) {
-        if (user.role.name == 'admin') {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
-          );
-        } else {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const StudentDashboardScreen()),
-          );
-        }
-      }
+    _hasNavigated = true;
+
+    final user = authState.user;
+    Widget destination;
+
+    if (authState.status == AuthStatus.authenticated && user != null) {
+      destination = user.role.name == 'admin'
+          ? const AdminDashboardScreen()
+          : const StudentDashboardScreen();
     } else {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
+      destination = const LoginScreen();
     }
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => destination),
+    );
   }
 
   @override
@@ -80,6 +76,19 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AuthState>(authProvider, (previous, next) {
+      if (!mounted) return;
+      _navigate(next);
+    });
+
+    final authState = ref.watch(authProvider);
+    if (authState.status != AuthStatus.initial &&
+        authState.status != AuthStatus.loading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _navigate(authState);
+      });
+    }
+
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
