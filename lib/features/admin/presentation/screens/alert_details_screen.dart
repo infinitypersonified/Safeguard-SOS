@@ -14,16 +14,23 @@ class AlertDetailsScreen extends ConsumerStatefulWidget {
   const AlertDetailsScreen({super.key, required this.alert});
 
   @override
-  ConsumerState<AlertDetailsScreen> createState() =>
-      _AlertDetailsScreenState();
+  ConsumerState<AlertDetailsScreen> createState() => _AlertDetailsScreenState();
 }
 
 class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
   MapController? _mapController;
   bool _isLoading = false;
-  
-  // MapTiler API Key
+
+  // Local copy of alert so UI updates after resolve/acknowledge
+  late SOSAlertModel _alert;
+
   static const String _mapTilerApiKey = '6gyau8l4EnP51EiT7u4A';
+
+  @override
+  void initState() {
+    super.initState();
+    _alert = widget.alert;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +76,7 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
                                 ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           Text(
-                            'ID: ${widget.alert.id.substring(0, 8)}...',
+                            'ID: ${_alert.id.substring(0, 8)}...',
                             style:
                                 Theme.of(context).textTheme.bodySmall?.copyWith(
                                       color: Theme.of(context).brightness ==
@@ -81,7 +88,7 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
                         ],
                       ),
                     ),
-                    _buildStatusBadge(widget.alert.status),
+                    _buildStatusBadge(_alert.status),
                   ],
                 ),
               ),
@@ -101,8 +108,8 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
                           child: FlutterMap(
                             options: MapOptions(
                               initialCenter: LatLng(
-                                widget.alert.latitude,
-                                widget.alert.longitude,
+                                _alert.latitude,
+                                _alert.longitude,
                               ),
                               initialZoom: 16,
                             ),
@@ -117,8 +124,8 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
                                 markers: [
                                   Marker(
                                     point: LatLng(
-                                      widget.alert.latitude,
-                                      widget.alert.longitude,
+                                      _alert.latitude,
+                                      _alert.longitude,
                                     ),
                                     width: 40,
                                     height: 40,
@@ -135,77 +142,71 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
                         ),
                       ),
                       const SizedBox(height: 24),
+
                       // Student Info
                       GlassmorphicContainer(
                         padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
                           children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 60,
-                                  height: 60,
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        AppColors.primary,
-                                        AppColors.primaryDark
-                                      ],
-                                    ),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      (widget.alert.userName ?? 'U')
-                                          .substring(0, 1)
-                                          .toUpperCase(),
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
+                            Container(
+                              width: 60,
+                              height: 60,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    AppColors.primary,
+                                    AppColors.primaryDark,
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  (_alert.userName ?? 'U')
+                                      .substring(0, 1)
+                                      .toUpperCase(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        widget.alert.userName ?? 'Unknown',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                      ),
-                                      if (widget.alert.matricNumber != null)
-                                        Text(
-                                          widget.alert.matricNumber!,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium
-                                              ?.copyWith(
-                                                color: Theme.of(context)
-                                                            .brightness ==
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _alert.userName ?? 'Unknown',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(fontWeight: FontWeight.bold),
+                                  ),
+                                  if (_alert.matricNumber != null)
+                                    Text(
+                                      _alert.matricNumber!,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color:
+                                                Theme.of(context).brightness ==
                                                         Brightness.dark
                                                     ? AppColors.grey400
                                                     : AppColors.grey500,
-                                              ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                                          ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 16),
+
                       // Contact Info
                       GlassmorphicContainer(
                         padding: const EdgeInsets.all(16),
@@ -220,22 +221,17 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 16),
-                            if (widget.alert.phoneNumber != null)
+                            if (_alert.phoneNumber != null)
                               _buildInfoRow(
-                                Icons.phone,
-                                'Phone',
-                                widget.alert.phoneNumber!,
-                              ),
-                            if (widget.alert.userEmail != null)
+                                  Icons.phone, 'Phone', _alert.phoneNumber!),
+                            if (_alert.userEmail != null)
                               _buildInfoRow(
-                                Icons.email,
-                                'Email',
-                                widget.alert.userEmail!,
-                              ),
+                                  Icons.email, 'Email', _alert.userEmail!),
                           ],
                         ),
                       ),
                       const SizedBox(height: 16),
+
                       // Location Info
                       GlassmorphicContainer(
                         padding: const EdgeInsets.all(16),
@@ -253,19 +249,17 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
                             _buildInfoRow(
                               Icons.location_on,
                               'Coordinates',
-                              '${widget.alert.latitude.toStringAsFixed(6)}, ${widget.alert.longitude.toStringAsFixed(6)}',
+                              '${_alert.latitude.toStringAsFixed(6)}, ${_alert.longitude.toStringAsFixed(6)}',
                             ),
-                            if (widget.alert.address != null)
+                            if (_alert.address != null)
                               _buildInfoRow(
-                                Icons.place,
-                                'Address',
-                                widget.alert.address!,
-                              ),
+                                  Icons.place, 'Address', _alert.address!),
                           ],
                         ),
                       ),
                       const SizedBox(height: 16),
-                      // Time Info
+
+                      // Timeline
                       GlassmorphicContainer(
                         padding: const EdgeInsets.all(16),
                         child: Column(
@@ -282,46 +276,57 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
                             _buildInfoRow(
                               Icons.access_time,
                               'Alert Time',
-                              _formatDateTime(widget.alert.createdAt),
+                              _formatDateTime(_alert.createdAt),
                             ),
-                            if (widget.alert.resolvedAt != null)
+                            if (_alert.resolvedAt != null)
                               _buildInfoRow(
                                 Icons.check_circle,
                                 'Resolved At',
-                                _formatDateTime(widget.alert.resolvedAt!),
+                                _formatDateTime(_alert.resolvedAt!),
                               ),
-                            if (widget.alert.isResolved)
+                            if (_alert.isResolved)
                               _buildInfoRow(
                                 Icons.timer,
                                 'Response Time',
-                                widget.alert.formattedResponseTime,
+                                _alert.formattedResponseTime,
                               ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 24),
-                      // Actions
-                      if (widget.alert.isPending) ...[
+
+                      // Action Buttons
+                      if (_alert.isPending) ...[
                         AnimatedGradientButton(
                           onPressed: _isLoading ? null : () => _handleResolve(),
                           isLoading: _isLoading,
                           text: 'Mark as Resolved',
-                          gradientColors: const [AppColors.success, AppColors.successDark],
+                          gradientColors: const [
+                            AppColors.success,
+                            AppColors.successDark,
+                          ],
                         ),
                         const SizedBox(height: 12),
                         AnimatedGradientButton(
-                          onPressed: _isLoading ? null : () => _handleAcknowledge(),
+                          onPressed:
+                              _isLoading ? null : () => _handleAcknowledge(),
                           isLoading: _isLoading,
                           text: 'Acknowledge',
-                          gradientColors: const [AppColors.warning, AppColors.warningDark],
+                          gradientColors: const [
+                            AppColors.warning,
+                            AppColors.warningDark,
+                          ],
                         ),
                       ],
-                      if (widget.alert.isAcknowledged) ...[
+                      if (_alert.isAcknowledged) ...[
                         AnimatedGradientButton(
                           onPressed: _isLoading ? null : () => _handleResolve(),
                           isLoading: _isLoading,
                           text: 'Mark as Resolved',
-                          gradientColors: const [AppColors.success, AppColors.successDark],
+                          gradientColors: const [
+                            AppColors.success,
+                            AppColors.successDark,
+                          ],
                         ),
                       ],
                       const SizedBox(height: 24),
@@ -381,11 +386,7 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            size: 20,
-            color: AppColors.primary,
-          ),
+          Icon(icon, size: 20, color: AppColors.primary),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -400,10 +401,7 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
                       ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
+                Text(value, style: Theme.of(context).textTheme.bodyMedium),
               ],
             ),
           ),
@@ -413,14 +411,16 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
   }
 
   String _formatDateTime(DateTime dateTime) {
-    return '${dateTime.day}/${dateTime.month}/${dateTime.year} ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+    return '${dateTime.day}/${dateTime.month}/${dateTime.year} '
+        '${dateTime.hour.toString().padLeft(2, '0')}:'
+        '${dateTime.minute.toString().padLeft(2, '0')}';
   }
 
   Future<void> _handleResolve() async {
     setState(() => _isLoading = true);
 
     final success = await ref.read(sosProvider.notifier).updateAlertStatus(
-          widget.alert.id,
+          _alert.id,
           'resolved',
         );
 
@@ -428,17 +428,31 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
     setState(() => _isLoading = false);
 
     if (success) {
+      // Refresh the alerts list in the dashboard
+      await ref.read(sosProvider.notifier).refreshAlerts();
+      if (!mounted) return;
+
+      // Update local alert status so badge updates instantly
+      setState(() {
+        _alert = _alert.copyWith(
+          status: 'resolved',
+          resolvedAt: DateTime.now(),
+        );
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Alert marked as resolved'),
           backgroundColor: AppColors.success,
         ),
       );
+
+      // Go back to dashboard — resolved tab will now show this alert
       Navigator.of(context).pop();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Failed to update alert'),
+          content: Text('Failed to update alert. Check your permissions.'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -449,7 +463,7 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
     setState(() => _isLoading = true);
 
     final success = await ref.read(sosProvider.notifier).updateAlertStatus(
-          widget.alert.id,
+          _alert.id,
           'acknowledged',
         );
 
@@ -457,17 +471,26 @@ class _AlertDetailsScreenState extends ConsumerState<AlertDetailsScreen> {
     setState(() => _isLoading = false);
 
     if (success) {
+      await ref.read(sosProvider.notifier).refreshAlerts();
+      if (!mounted) return;
+
+      // Update local state so buttons update instantly
+      setState(() {
+        _alert = _alert.copyWith(status: 'acknowledged');
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Alert acknowledged'),
           backgroundColor: AppColors.success,
         ),
       );
+
       Navigator.of(context).pop();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Failed to acknowledge alert'),
+          content: Text('Failed to acknowledge alert. Check your permissions.'),
           backgroundColor: AppColors.error,
         ),
       );

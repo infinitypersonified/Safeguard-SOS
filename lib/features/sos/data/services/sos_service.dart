@@ -15,22 +15,18 @@ class SOSService {
   DateTime? _lastAlertTime;
   bool _isSendingAlert = false;
 
-  /// Check if user can send SOS alert (cooldown period)
   bool canSendAlert() {
     if (_lastAlertTime == null) return true;
-    final difference = DateTime.now().difference(_lastAlertTime!);
-    return difference.inSeconds >= 30;
+    return DateTime.now().difference(_lastAlertTime!).inSeconds >= 30;
   }
 
-  /// Get remaining cooldown time in seconds
   int getRemainingCooldown() {
     if (_lastAlertTime == null) return 0;
-    final difference = DateTime.now().difference(_lastAlertTime!);
-    final remaining = 30 - difference.inSeconds;
+    final remaining =
+        30 - DateTime.now().difference(_lastAlertTime!).inSeconds;
     return remaining > 0 ? remaining : 0;
   }
 
-  /// ✅ FIXED VERSION OF sendSOSAlert (FULL REPLACEMENT)
   Future<SOSAlertModel?> sendSOSAlert({
     required String userId,
     String? userName,
@@ -54,20 +50,46 @@ class SOSService {
       double? lat = latitude;
       double? lng = longitude;
 
-      /// 🔥 Only fetch location if NOT provided
       if (lat == null || lng == null) {
         final location = await _locationService.getCurrentLocation();
-
         if (location == null) {
-          _isSendingAlert = false;
           throw Exception('LOCATION_PERMISSION_DENIED');
         }
-
         lat = location.latitude;
         lng = location.longitude;
       }
 
       final alertId = _uuid.v4();
+
+      // Build insert map manually — avoids sending fields Supabase rejects
+      final insertMap = <String, dynamic>{
+        'id': alertId,
+        'user_id': userId,
+        'user_name': userName,
+        'user_email': userEmail,
+        'matric_number': matricNumber,
+        'phone_number': phoneNumber,
+        'latitude': lat,
+        'longitude': lng,
+        'address': address,
+        'status': 'pending',
+        'notes': notes,
+        'blood_type': bloodType,
+        'allergies': allergies,
+        'ongoing_sickness': ongoingSickness,
+      };
+
+      // Remove null values so DB defaults apply
+      insertMap.removeWhere((key, value) => value == null);
+
+      await SupabaseHelper.createSOSAlert(insertMap);
+
+      // Update location history
+      await SupabaseHelper.updateLocation(userId, {
+        'latitude': lat,
+        'longitude': lng,
+        'timestamp': DateTime.now().toIso8601String(),
+      });
 
       final alert = SOSAlertModel(
         id: alertId,
@@ -84,22 +106,6 @@ class SOSService {
         notes: notes,
       );
 
-      /// Save SOS alert with health data
-      await SupabaseHelper.createSOSAlert({
-        ...alert.toJson(),
-        'blood_type': bloodType,
-        'allergies': allergies,
-        'ongoing_sickness': ongoingSickness,
-      });
-
-      /// Update latest known location
-      await SupabaseHelper.updateLocation(userId, {
-        'latitude': lat,
-        'longitude': lng,
-        'timestamp': DateTime.now().toIso8601String(),
-      });
-
-      /// Notify admins
       await _createAdminNotifications(alert);
 
       _lastAlertTime = DateTime.now();
@@ -112,7 +118,6 @@ class SOSService {
     }
   }
 
-  /// Create notifications for ALL admins
   Future<void> _createAdminNotifications(SOSAlertModel alert) async {
     try {
       final adminsResponse = await SupabaseHelper.client
@@ -142,7 +147,6 @@ class SOSService {
     }
   }
 
-  /// Stream of SOS alerts
   Stream<List<SOSAlertModel>> watchAlerts() {
     return SupabaseHelper.watchSOSAlerts().map(
       (alerts) =>
@@ -150,19 +154,16 @@ class SOSService {
     );
   }
 
-  /// Get all alerts
   Future<List<SOSAlertModel>> getAllAlerts() async {
     final alerts = await SupabaseHelper.getAllAlerts();
     return alerts.map((alert) => SOSAlertModel.fromJson(alert)).toList();
   }
 
-  /// Get alert history
   Future<List<SOSAlertModel>> getAlertHistory() async {
     final alerts = await SupabaseHelper.getAlertHistory();
     return alerts.map((alert) => SOSAlertModel.fromJson(alert)).toList();
   }
 
-  /// Update alert status
   Future<bool> updateAlertStatus(String alertId, String status) async {
     try {
       await SupabaseHelper.updateAlertStatus(alertId, status);
@@ -173,7 +174,6 @@ class SOSService {
     }
   }
 
-  /// Get pending alerts count
   Future<int> getPendingAlertsCount() async {
     return await SupabaseHelper.getUnreadAlertCount();
   }

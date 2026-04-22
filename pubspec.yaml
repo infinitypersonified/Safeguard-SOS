@@ -19,7 +19,7 @@ dependencies:
   supabase: ^2.3.0
 
   # Location Services
-  geolocator: ^10.1.0
+  geolocator: ^14.0.1
   geocoding: ^2.1.1
   flutter_map: ^6.1.0
   latlong2: ^0.9.0
@@ -52,6 +52,7 @@ dependencies:
   form_builder_validators: ^11.0.0
 
   cupertino_icons: ^1.0.6
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:safeguard/features/location/data/models/location_model.dart';
+import 'location_service_web.dart'
+    if (dart.library.io) 'location_service_stub.dart' as web_location;
 
 class LocationService {
   static final LocationService _instance = LocationService._internal();
@@ -18,9 +20,9 @@ class LocationService {
   bool get isTracking => _isTracking;
 
   Future<bool> checkAndRequestPermission() async {
+    if (kIsWeb) return true; // Browser handles permission via its own prompt
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) return false;
-
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
@@ -32,6 +34,12 @@ class LocationService {
 
   Future<LocationModel?> getCurrentLocation() async {
     try {
+      if (kIsWeb) {
+        // Web: use browser geolocation
+        return await web_location.getWebLocation();
+      }
+
+      // Mobile: use Geolocator
       final hasPermission = await checkAndRequestPermission();
       if (!hasPermission) return null;
 
@@ -50,32 +58,44 @@ class LocationService {
       );
     } catch (e) {
       debugPrint('Error getting current location: $e');
-      // Fallback to last known position
-      try {
-        final last = await Geolocator.getLastKnownPosition();
-        if (last != null) {
-          return LocationModel(
-            latitude: last.latitude,
-            longitude: last.longitude,
-            accuracy: last.accuracy,
-            altitude: last.altitude,
-            speed: last.speed,
-            heading: last.heading,
-            timestamp: last.timestamp,
-          );
-        }
-      } catch (_) {}
+      if (!kIsWeb) {
+        // Mobile only: try last known position as fallback
+        try {
+          final last = await Geolocator.getLastKnownPosition();
+          if (last != null &&
+              !(last.latitude == 37.421998 && last.longitude == -122.084000)) {
+            return LocationModel(
+              latitude: last.latitude,
+              longitude: last.longitude,
+              accuracy: last.accuracy,
+              altitude: last.altitude,
+              speed: last.speed,
+              heading: last.heading,
+              timestamp: last.timestamp,
+            );
+          }
+        } catch (_) {}
+      }
       return null;
     }
   }
 
   Future<bool> startTracking() async {
     if (_isTracking) return true;
+
+    if (kIsWeb) {
+      // Web: get once and add to stream
+      final loc = await getCurrentLocation();
+      if (loc != null) _locationController.add(loc);
+      _isTracking = true;
+      return true;
+    }
+
+    // Mobile: continuous GPS stream
     final hasPermission = await checkAndRequestPermission();
     if (!hasPermission) return false;
 
     _isTracking = true;
-
     _positionSubscription = Geolocator.getPositionStream(
       locationSettings: const LocationSettings(
         accuracy: LocationAccuracy.high,
@@ -111,13 +131,20 @@ class LocationService {
     return Geolocator.distanceBetween(startLat, startLng, endLat, endLng);
   }
 
-  Future<bool> isLocationServiceEnabled() async =>
-      await Geolocator.isLocationServiceEnabled();
+  Future<bool> isLocationServiceEnabled() async {
+    if (kIsWeb) return true;
+    return await Geolocator.isLocationServiceEnabled();
+  }
 
-  Future<void> openLocationSettings() async =>
-      await Geolocator.openLocationSettings();
+  Future<void> openLocationSettings() async {
+    if (kIsWeb) return;
+    await Geolocator.openLocationSettings();
+  }
 
-  Future<void> openAppSettings() async => await Geolocator.openAppSettings();
+  Future<void> openAppSettings() async {
+    if (kIsWeb) return;
+    await Geolocator.openAppSettings();
+  }
 
   void dispose() {
     stopTracking();
